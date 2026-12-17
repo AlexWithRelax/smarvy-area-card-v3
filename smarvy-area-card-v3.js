@@ -1,5 +1,5 @@
 /*!
- * Smarvy Area Card v3.2.0
+ * Smarvy Area Card v3.3.0
  * Raumkarte im Glas-Look für Home Assistant.
  * https://github.com/AlexWithRelax/smarvy-area-card-v3
  *
@@ -10,7 +10,9 @@
  *   Button     tippen: schalten/Aktion    halten: Details (more-info) bzw. eigene Halte-Aktion
  *   "⋯"        tippen: Pop-up mit allen Geräten   halten: versteckte Geräte aus
  *
- * Die v2-Konfiguration (type: custom:smarvy-area-card) funktioniert unverändert weiter.
+ * Kartentyp: custom:smarvy-area-card-v3. Bestehende Kacheln mit custom:smarvy-area-card (v1/v2)
+ * laufen ohne Änderung weiter: Ist die alte Smarvy Area Card nicht installiert, übernimmt v3 auch
+ * diesen Typ. Ist sie installiert, laufen beide nebeneinander – zum Vergleichen.
  * Neu u. a.: Bereichs-Automatik (area), HA-Standardaktionen (tap_action/hold_action),
  * natives <dialog>-Pop-up, Container Queries und ein eigener visueller Editor
  * (Geräte sortieren per Ziehen, Live-Zustände, Farbpaletten, sauberes YAML) –
@@ -21,15 +23,15 @@
  *
  * Installation per HACS (benutzerdefiniertes Repository, Typ „Dashboard“) oder von Hand:
  * Datei nach /config/www/ kopieren und als Ressource (JavaScript-Modul) eintragen,
- * z. B. /local/smarvy-area-card-v3.js?v=3.2.0. Die alte Smarvy Area Card vorher
- * entfernen – beide registrieren denselben Kartentyp.
+ * z. B. /local/smarvy-area-card-v3.js?v=3.3.0.
  */
 (() => {
   "use strict";
 
-  const VERSION = "3.2.0";
-  const TAG = "smarvy-area-card";
-  const EDITOR_TAG = "smarvy-area-card-editor";
+  const VERSION = "3.3.0";
+  const TAG = "smarvy-area-card-v3";
+  const LEGACY_TAG = "smarvy-area-card"; // Typ der alten Karte (v1/v2), siehe Registrierung
+  const EDITOR_TAG = "smarvy-area-card-v3-editor";
 
   /* ── Feinabstimmung ─────────────────────────────────────────────── */
   const HOLD_DELAY = 250; // ms, bis der Fortschritts-Schleier startet
@@ -3435,13 +3437,47 @@
   /* ── Registrierung ──────────────────────────────────────────────── */
   if (!customElements.get(TAG)) customElements.define(TAG, SmarvyAreaCard);
   if (!customElements.get(EDITOR_TAG)) customElements.define(EDITOR_TAG, SmarvyAreaCardEditor);
+
+  // Alter Kartentyp custom:smarvy-area-card: Ist die alte Smarvy Area Card (v1/v2) installiert,
+  // bleibt er bei ihr und beide laufen nebeneinander. Sonst übernimmt v3 ihn, damit bestehende
+  // Kacheln ohne Änderung weiterlaufen (HA zeichnet sie neu, sobald der Typ registriert ist).
+  const adoptLegacyType = () => {
+    if (!customElements.get(LEGACY_TAG)) customElements.define(LEGACY_TAG, class extends SmarvyAreaCard {});
+  };
+  const isLegacyScript = (script) => {
+    try {
+      return /\/smarvy-area-card(?!-v3)[^/]*\.js$/i.test(new URL(script.src, location.href).pathname);
+    } catch {
+      return false;
+    }
+  };
+  if (!customElements.get(LEGACY_TAG)) {
+    const legacy = [...document.querySelectorAll("script[src]")].filter(isLegacyScript);
+    if (!legacy.length) {
+      adoptLegacyType();
+    } else {
+      // Die alte Karte ist als Ressource eingetragen, aber noch nicht geladen: abwarten.
+      // Lädt sie nicht (z. B. Datei gelöscht), übernimmt v3 trotzdem.
+      let pending = legacy.length;
+      const settled = () => {
+        if (--pending === 0) adoptLegacyType();
+      };
+      for (const script of legacy) {
+        script.addEventListener("load", settled, { once: true });
+        script.addEventListener("error", settled, { once: true });
+      }
+      setTimeout(adoptLegacyType, 5000);
+    }
+  }
+
   window.customCards = window.customCards || [];
   if (!window.customCards.some((card) => card.type === TAG)) {
     window.customCards.push({
       type: TAG,
-      name: "Smarvy Area Card",
+      name: "Smarvy Area Card v3",
       description: "Raumkarte im Glas-Look mit Geräte-Buttons, Pop-up und Thermostat.",
       preview: true,
+      documentationURL: "https://github.com/AlexWithRelax/smarvy-area-card-v3",
     });
   }
   console.info(

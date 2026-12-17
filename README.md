@@ -1,6 +1,6 @@
 # Smarvy Area Card v3 für Home Assistant
 
-![Version](https://img.shields.io/badge/version-3.2.0-blue.svg)
+![Version](https://img.shields.io/badge/version-3.3.0-blue.svg)
 ![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)
 ![Made with Love](https://img.shields.io/badge/Made_with-❤️_by_Smarvy-green.svg)
 
@@ -30,7 +30,7 @@ Gleiches Premium-Design (Glassmorphism) und native Pop-ups wie bisher, **ganz oh
    * Klima-Pop-up mit **+ / −** und Modus-Buttons (z. B. Heizen, Aus).
 *  **Intelligenter "Master Off":** Halte das Raum-Icon gedrückt, um sofort alle aktiven Lichter, Schalter oder Ventilatoren in diesem Raum auszuschalten.
 *  **Passt sich der Kartenbreite an** – vom breiten Tablet bis zum schmalen Handy.
-*  **Kompatibel:** Bestehende Konfigurationen der Smarvy Area Card funktionieren unverändert weiter.
+*  **Kompatibel & parallel testbar:** Bestehende Konfigurationen der Smarvy Area Card funktionieren unverändert weiter – und v3 läuft auf Wunsch neben der bisherigen Version, damit du in Ruhe vergleichen kannst.
 
 ---
 
@@ -52,8 +52,14 @@ Seit Home Assistant 2026.11 ist HACS als **Marketplace** eingebaut. Was du berei
 3. Den Link `https://github.com/AlexWithRelax/smarvy-area-card-v3` einfügen und hinzufügen – falls nach dem Typ gefragt wird: **Dashboard**
 4. Die Karte herunterladen und den Browser neu laden
 
-### Umstieg von der bisherigen Smarvy Area Card
-Beide Versionen nutzen denselben Kartentyp `custom:smarvy-area-card`. **Entferne die alte Version** (in HACS bzw. im Marketplace, oder ihre Dashboard-Ressource), bevor du v3 installierst. Deine Dashboards musst du nicht anpassen – v3 versteht die bisherige Konfiguration.
+### Neben der bisherigen Smarvy Area Card testen & umsteigen
+v3 hat einen eigenen Kartentyp: `custom:smarvy-area-card-v3`. Du kannst sie deshalb **zusätzlich** zur bisherigen Smarvy Area Card installieren – die alte bleibt installiert, und deine Kacheln bleiben, wie sie sind.
+
+1. **Testen:** Lege eine zweite Kachel an – über *Karte hinzufügen* → **Smarvy Area Card v3**, oder kopiere die YAML einer bestehenden Kachel und ändere nur die erste Zeile in `type: custom:smarvy-area-card-v3`. So siehst du alt und neu nebeneinander.
+2. **Umsteigen:** Gefällt dir v3, entferne die alte Smarvy Area Card in HACS bzw. im Marketplace und lade den Browser neu. v3 übernimmt dann automatisch auch den alten Typ `custom:smarvy-area-card` – alle bestehenden Kacheln laufen ohne Änderung mit v3 weiter.
+3. **Zurück:** Installierst du die alte Karte wieder, zeigen die Kacheln mit `custom:smarvy-area-card` wieder die alte Version.
+
+Testkacheln mit `custom:smarvy-area-card-v3` kannst du nach dem Umstieg behalten oder löschen.
 
 ### Manuelle Installation
 
@@ -61,10 +67,10 @@ Beide Versionen nutzen denselben Kartentyp `custom:smarvy-area-card`. **Entferne
 2. Lege die Datei in deinem Home Assistant Verzeichnis unter `/config/www/` ab (erstelle den Ordner `www`, falls er noch nicht existiert).
 3. Gehe in Home Assistant zu **Einstellungen** > **Dashboards** > Oben rechts auf die drei Punkte > **Ressourcen**.
 4. Klicke auf **Ressource hinzufügen**:
-   * **URL:** `/local/smarvy-area-card-v3.js?v=3.2.0`
+   * **URL:** `/local/smarvy-area-card-v3.js?v=3.3.0`
    * **Ressourcentyp:** `JavaScript-Modul`
-5. Lade dein Browser-Fenster neu (Strg+F5). In der Browser-Konsole erscheint dann `SMARVY-AREA-CARD v3.2.0`.
-6. Gehe in dein Dashboard, klicke auf "Karte hinzufügen" und suche nach **Smarvy Area Card**.
+5. Lade dein Browser-Fenster neu (Strg+F5). In der Browser-Konsole erscheint dann `SMARVY-AREA-CARD v3.3.0`.
+6. Gehe in dein Dashboard, klicke auf "Karte hinzufügen" und suche nach **Smarvy Area Card v3**.
 
 Erhöhe bei einem manuellen Update die Zahl hinter `?v=`, damit der Browser die neue Datei lädt.
 
@@ -78,14 +84,14 @@ Am einfachsten richtest du alles über den visuellen Editor ein. Für Nutzer, di
 **Minimal – alles kommt aus dem Bereich:**
 
 ```yaml
-type: custom:smarvy-area-card
+type: custom:smarvy-area-card-v3
 area: wohnzimmer
 ```
 
 **Ausführlich:**
 
 ```yaml
-type: custom:smarvy-area-card
+type: custom:smarvy-area-card-v3
 name: Essbereich
 icon: mdi:table-chair
 nav_path: /home/areas-essbereich
@@ -111,6 +117,8 @@ buttons:
       action: navigate
       navigation_path: /home/areas-wohnzimmer
 ```
+
+Bestehende Kacheln mit `type: custom:smarvy-area-card` funktionieren genauso – solange die bisherige Smarvy Area Card nicht mehr installiert ist (siehe *Neben der bisherigen Smarvy Area Card testen & umsteigen*).
 
 ### Optionen
 
