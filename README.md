@@ -1,6 +1,6 @@
 # Smarvy Area Card v3 für Home Assistant
 
-![Version](https://img.shields.io/badge/version-3.3.0-blue.svg)
+![Version](https://img.shields.io/badge/version-3.4.0-blue.svg)
 ![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)
 ![Made with Love](https://img.shields.io/badge/Made_with-❤️_by_Smarvy-green.svg)
 
@@ -12,7 +12,7 @@ Gleiches Premium-Design (Glassmorphism) und native Pop-ups wie bisher, **ganz oh
 
 ## ✨ Highlights & Features
 
-*  **Premium Glassmorphism Design:** Moderne Blur-Effekte und dynamische "Shimmer"-Verläufe. Im hellen Modus von Home Assistant wird die Karte automatisch hell – mit **„Immer hell“** bleibt sie auch im dunklen Modus hell (ideal für helle Hintergrundbilder).
+*  **Premium Glassmorphism Design:** Moderne Blur-Effekte und dynamische "Shimmer"-Verläufe. Im hellen Modus von Home Assistant wird die Karte automatisch hell – mit **„Immer hell“** bleibt sie auch im dunklen Modus hell (ideal für helle Hintergrundbilder), mit **„Immer dunkel“** auch im hellen Modus dunkel.
 *  **NEU – Visueller Editor:** Übersichtlich in vier Bereiche aufgeteilt: Raum, Geräte, Sensoren & Klima, Design.
    * Geräte per **Ziehen sortieren** (oder mit den Pfeiltasten) – mit Live-Zustand und einer Linie, ab der Geräte nur noch im ⋯-Pop-up erscheinen.
    * Antippen öffnet ein Gerät: Entität, Name, Icon, Aktion beim Tippen und beim Halten. Löschen mit **Rückgängig**.
@@ -67,9 +67,9 @@ Testkacheln mit `custom:smarvy-area-card-v3` kannst du nach dem Umstieg behalten
 2. Lege die Datei in deinem Home Assistant Verzeichnis unter `/config/www/` ab (erstelle den Ordner `www`, falls er noch nicht existiert).
 3. Gehe in Home Assistant zu **Einstellungen** > **Dashboards** > Oben rechts auf die drei Punkte > **Ressourcen**.
 4. Klicke auf **Ressource hinzufügen**:
-   * **URL:** `/local/smarvy-area-card-v3.js?v=3.3.0`
+   * **URL:** `/local/smarvy-area-card-v3.js?v=3.4.0`
    * **Ressourcentyp:** `JavaScript-Modul`
-5. Lade dein Browser-Fenster neu (Strg+F5). In der Browser-Konsole erscheint dann `SMARVY-AREA-CARD v3.3.0`.
+5. Lade dein Browser-Fenster neu (Strg+F5). In der Browser-Konsole erscheint dann `SMARVY-AREA-CARD v3.4.0`.
 6. Gehe in dein Dashboard, klicke auf "Karte hinzufügen" und suche nach **Smarvy Area Card v3**.
 
 Erhöhe bei einem manuellen Update die Zahl hinter `?v=`, damit der Browser die neue Datei lädt.
@@ -136,7 +136,7 @@ Bestehende Kacheln mit `type: custom:smarvy-area-card` funktionieren genauso –
 | `max_buttons` | Buttons in der Zeile (1–4), der Rest landet im ⋯-Pop-up | `4` |
 | `buttons` | Geräte-Buttons (siehe unten) | Lichter, Ventilatoren, Schalter und Rollläden des Bereichs |
 | `exclude_entities` | Geräte, die die Bereichs-Automatik auslassen soll | – |
-| `dark_text` | „Immer hell“: helles Design auch im dunklen Modus | `false` |
+| `appearance` | Erscheinungsbild: `auto` (folgt Home Assistant), `light` („Immer hell“) oder `dark` („Immer dunkel“). Das ältere `dark_text: true` gilt weiter als `light`. | `auto` |
 | `cover_invert` | Rollladen-Prozent umkehren (0 % = offen) | `false` |
 | `blur` | Glas-Unschärfe in px (0–40, 0 = aus) | `16` |
 | `color_on` / `color_on_dark` | Farbe „Gerät an“ – dunkles / helles Design | Gelb (Theme-Farbe) |
@@ -158,10 +158,13 @@ Ohne eigene Aktion gilt: **Tippen** schaltet Lichter, Schalter, Ventilatoren, Ro
 <details>
 <summary> <b>Design & Farben anpassen (Hier klicken)</b></summary>
 
-* **Automatisch** (Standard): im dunklen Modus von Home Assistant dunkles Glas, im hellen Modus automatisch helles Glas.
-* **Immer hell** (`dark_text: true`): helles Design auch im dunklen Modus – perfekt für helle Hintergrundbilder.
+Unter **Design → Erscheinungsbild** wählst du:
 
-Die Farben für aktive Geräte, Rollläden und Fensterzustände (offen/geschlossen) stellst du im Editor unter **Design → Farben** ein – getrennt für das dunkle und das helle Design. Erlaubt sind Theme-Farben (z. B. `orange`, `blue`, `primary`) oder Hex-Codes (z. B. `#ff9800`).
+* **Automatisch** (Standard): im dunklen Modus von Home Assistant dunkles Glas, im hellen Modus automatisch helles Glas.
+* **Immer hell** (`appearance: light`): helles Design auch im dunklen Modus – perfekt für helle Hintergrundbilder.
+* **Immer dunkel** (`appearance: dark`): dunkles Design auch im hellen Modus. Das Glas ist dann kräftiger getönt, damit die Karte auch auf hellem Hintergrund gut lesbar bleibt.
+
+Die Farben für aktive Geräte, Rollläden und Fensterzustände (offen/geschlossen) stellst du im Editor unter **Design → Farben** ein – bei „Automatisch“ getrennt für das dunkle und das helle Design. „Immer dunkel“ nutzt die Farben des dunklen, „Immer hell“ die des hellen Designs. Erlaubt sind Theme-Farben (z. B. `orange`, `blue`, `primary`) oder Hex-Codes (z. B. `#ff9800`).
 
 Im YAML heißen die Farben des hellen Designs `…_dark` (z. B. `color_on_dark`). Ist dort nichts eingetragen, übernimmt das automatisch helle Design für „Gerät an“ und „Rollladen“ die normale Farbe.
 

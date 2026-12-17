@@ -1,5 +1,5 @@
 /*!
- * Smarvy Area Card v3.3.0
+ * Smarvy Area Card v3.4.0
  * Raumkarte im Glas-Look für Home Assistant.
  * https://github.com/AlexWithRelax/smarvy-area-card-v3
  *
@@ -17,18 +17,18 @@
  * natives <dialog>-Pop-up, Container Queries und ein eigener visueller Editor
  * (Geräte sortieren per Ziehen, Live-Zustände, Farbpaletten, sauberes YAML) –
  * die Eingabefelder darin sind HAs eigene (ha-form), also immer im aktuellen HA-Look.
- * Hell/Dunkel wie in v1.1: Im hellen Modus von HA ist die Karte automatisch hell,
- * dark_text („Immer hell“) nimmt das helle Design auch im dunklen Modus.
+ * Erscheinungsbild (appearance): auto folgt HA wie in v1.1 (im hellen Modus hell),
+ * light („Immer hell“, früher dark_text: true) und dark („Immer dunkel“) gelten in beiden Modi.
  * Voraussetzung: HA 2024.8 oder neuer.
  *
  * Installation per HACS (benutzerdefiniertes Repository, Typ „Dashboard“) oder von Hand:
  * Datei nach /config/www/ kopieren und als Ressource (JavaScript-Modul) eintragen,
- * z. B. /local/smarvy-area-card-v3.js?v=3.3.0.
+ * z. B. /local/smarvy-area-card-v3.js?v=3.4.0.
  */
 (() => {
   "use strict";
 
-  const VERSION = "3.3.0";
+  const VERSION = "3.4.0";
   const TAG = "smarvy-area-card-v3";
   const LEGACY_TAG = "smarvy-area-card"; // Typ der alten Karte (v1/v2), siehe Registrierung
   const EDITOR_TAG = "smarvy-area-card-v3-editor";
@@ -117,6 +117,8 @@
     "color_on", "color_on_dark", "color_cover", "color_cover_dark",
     "color_door_open", "color_door_open_dark", "color_door_closed", "color_door_closed_dark",
   ];
+  // Erscheinungsbild: auto = folgt HA, light = „Immer hell“, dark = „Immer dunkel“
+  const APPEARANCES = new Set(["auto", "light", "dark"]);
   const NUMBER_LOCALES = { comma_decimal: "en-US", decimal_comma: "de", space_comma: "fr", quote_decimal: "de-CH" };
 
   const STRINGS = {
@@ -288,6 +290,7 @@
     if (!raw || typeof raw !== "object") throw new Error("Smarvy Area Card: ungültige Konfiguration");
     const maxButtons = Number(raw.max_buttons);
     const blur = raw.blur == null || raw.blur === "" ? 16 : Number(raw.blur);
+    const appearance = str(raw.appearance).toLowerCase();
     return {
       area: str(raw.area),
       name: str(raw.name),
@@ -299,7 +302,8 @@
       climate_entity: str(raw.climate_entity),
       show_door_closed: !!raw.show_door_closed,
       cover_invert: !!raw.cover_invert,
-      dark_text: !!raw.dark_text,
+      // dark_text: true (v1/v2) heißt „Immer hell“
+      appearance: APPEARANCES.has(appearance) ? appearance : raw.dark_text ? "light" : "auto",
       max_buttons: Number.isFinite(maxButtons) ? clamp(Math.round(maxButtons), 1, 4) : 4,
       blur: Number.isFinite(blur) ? clamp(blur, 0, 40) : 16,
       colors: Object.fromEntries(COLOR_KEYS.map((key) => [key, cssColor(raw[key])])),
@@ -526,6 +530,14 @@
       --smarvy-on-glow: 0 4px 12px color-mix(in srgb, var(--smarvy-on) 20%, transparent);
       --smarvy-cover-glow: 0 4px 12px color-mix(in srgb, var(--smarvy-cover-on) 20%, transparent);
       --smarvy-veil-color: rgb(0 0 0 / 0.15);
+    }
+    /* „Immer dunkel“, während Home Assistant hell ist: feste dunkle Farben statt der hellen
+       Theme-Farben und kräftigeres Glas – so bleibt die Karte auch auf hellem Hintergrund lesbar */
+    :host(.force-dark) {
+      --smarvy-text-color: #e1e1e1;
+      --smarvy-theme-bg: #1c1c1c;
+      --smarvy-glass-bg: color-mix(in srgb, var(--smarvy-theme-bg) 80%, transparent);
+      --smarvy-shadow: 0 8px 32px rgb(0 0 0 / 0.25);
     }
     /* Helle Designs: Das Pop-up dunkelt nur seine Umgebung ab (Schatten-Ausschnitt),
        das Glas selbst bleibt hell */
@@ -1054,12 +1066,15 @@
       this._schedule();
     }
 
-    // Hell oder dunkel (wie v1.1): Im hellen Modus von Home Assistant ist die Karte automatisch
-    // hell (auto-light). Sonst entscheidet dark_text („Immer hell“ – für helle Hintergrundbilder).
+    // Hell oder dunkel: „Automatisch“ folgt Home Assistant (im hellen Modus auto-light, wie v1.1).
+    // „Immer hell“ (dark-text) und „Immer dunkel“ (force-dark) greifen nur, wenn HA gerade
+    // anders steht – sonst sehen sie genau aus wie „Automatisch“.
     _applyTheme() {
-      const autoLight = this._hass?.themes?.darkMode === false;
-      this.classList.toggle("auto-light", autoLight);
-      this.classList.toggle("dark-text", !autoLight && !!this._cfg?.dark_text);
+      const haLight = this._hass?.themes?.darkMode === false;
+      const appearance = this._cfg?.appearance ?? "auto";
+      this.classList.toggle("auto-light", haLight && appearance !== "dark");
+      this.classList.toggle("dark-text", !haLight && appearance === "light");
+      this.classList.toggle("force-dark", haLight && appearance === "dark");
     }
 
     set hass(hass) {
@@ -1821,8 +1836,8 @@
   // Reihenfolge im YAML. Unbekannte Schlüssel (card_mod, grid_options, visibility …) bleiben erhalten.
   const KEY_ORDER = [
     "type", "area", "name", "icon", "nav_path", "temp_entity", "humidity_entity", "window_entity",
-    "climate_entity", "show_door_closed", "max_buttons", "buttons", "exclude_entities", "dark_text",
-    "cover_invert", "blur", ...COLOR_KEYS,
+    "climate_entity", "show_door_closed", "max_buttons", "buttons", "exclude_entities", "appearance",
+    "dark_text", "cover_invert", "blur", ...COLOR_KEYS,
   ];
   const BOOL_KEYS = new Set(["show_door_closed", "dark_text", "cover_invert"]);
   const DEFAULT_VALUES = { max_buttons: 4, blur: 16 };
@@ -1937,6 +1952,8 @@
       autoHint: (light) => `Folgt Home Assistant – gerade ${light ? "hell" : "dunkel"}`,
       alwaysLight: "Immer hell",
       alwaysLightHint: "Auch im dunklen Modus – für helle Hintergrundbilder",
+      alwaysDark: "Immer dunkel",
+      alwaysDarkHint: "Auch im hellen Modus – dunkles Glas, gut lesbar auf hellem Hintergrund",
       dark: "Dunkel",
       light: "Hell",
       colors: "Farben",
@@ -2035,6 +2052,8 @@
       autoHint: (light) => `Follows Home Assistant – ${light ? "light" : "dark"} right now`,
       alwaysLight: "Always light",
       alwaysLightHint: "Also in dark mode – for bright background images",
+      alwaysDark: "Always dark",
+      alwaysDarkHint: "Also in light mode – dark glass that stays readable on light backgrounds",
       dark: "Dark",
       light: "Light",
       colors: "Colors",
@@ -2259,20 +2278,22 @@
     /* Design */
     .ftitle { display: flex; align-items: baseline; gap: 6px; margin-bottom: -6px; font-size: 14px; color: var(--primary-text-color); }
     .ftitle small { font-size: 12px; color: var(--secondary-text-color); }
-    .designs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .designs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .design {
       all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; min-width: 0;
-      padding: 8px 8px 10px; border-radius: 14px; cursor: pointer;
+      padding: 6px 6px 8px; border-radius: 14px; cursor: pointer; container-type: inline-size;
       box-shadow: inset 0 0 0 1px var(--divider-color, rgb(127 127 127 / 0.35)); transition: box-shadow 0.15s ease;
     }
     .design[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--primary-color); }
+    .design:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
     .mock {
-      display: flex; align-items: center; height: 60px; padding: 0 9px; margin-bottom: 4px; border-radius: 9px;
+      display: flex; align-items: center; height: 52px; padding: 0 6px; margin-bottom: 4px; border-radius: 9px;
       background: linear-gradient(135deg, #4a3474, #173f5a);
     }
     .design.light .mock { background: linear-gradient(135deg, #d6e8ff, #b8d4ff); }
+    .design.dark .mock { background: linear-gradient(135deg, #343844, #14161c); }
     .mcard {
-      flex: 1; display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 6px; border-radius: 9px;
+      flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; height: 30px; padding: 0 5px; border-radius: 8px;
       background: rgb(255 255 255 / 0.1); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.12);
     }
     .design.light .mcard {
@@ -2283,16 +2304,21 @@
     .design.now-light .mcard {
       background: rgb(0 0 0 / 0.06); box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.12), inset 0 0 0 1px rgb(0 0 0 / 0.1);
     }
-    .mi { flex: none; width: 14px; height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3); }
+    .mi { flex: none; width: 12px; height: 18px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3); }
     .design.light .mi, .design.now-light .mi { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
-    .mt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .mt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .mn { width: 70%; max-width: 44px; height: 5px; border-radius: 3px; background: rgb(255 255 255 / 0.85); }
     .mb { width: 45%; max-width: 30px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.35); }
     .design.light .mn, .design.now-light .mn { background: rgb(28 28 30 / 0.8); }
     .design.light .mb, .design.now-light .mb { background: rgb(28 28 30 / 0.3); }
     .mm {
-      display: grid; place-items: center; flex: none; width: 15px; height: 15px; border-radius: 5px;
+      display: grid; place-items: center; flex: none; width: 13px; height: 13px; border-radius: 4px;
       box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+    }
+    /* schmale Kacheln (Handy): nur ein Mini-Button, etwas kleinere Schrift */
+    @container (max-width: 104px) {
+      .mm + .mm { display: none; }
+      .design .dt { font-size: 13px; }
     }
     .design.light .mm, .design.now-light .mm { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); }
     .mm.on {
@@ -2308,8 +2334,8 @@
     .ctitle .ftitle { margin-bottom: 0; }
     .seg.small button { min-width: 0; height: 28px; padding: 0 12px; font-size: 13px; }
     .mm.on::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--on); }
-    .dt { padding: 0 2px; font-size: 14px; font-weight: 500; color: var(--primary-text-color); }
-    .ds { padding: 0 2px; font-size: 12px; line-height: 1.3; color: var(--secondary-text-color); }
+    .dt { padding: 0 2px; font-size: 14px; font-weight: 500; line-height: 1.25; color: var(--primary-text-color); text-wrap: balance; }
+    .ds { margin-top: -8px; padding: 0 2px; font-size: 12px; line-height: 1.3; color: var(--secondary-text-color); }
 
     .colors { border-radius: 12px; box-shadow: inset 0 0 0 1px var(--divider-color, rgb(127 127 127 / 0.35)); }
     .crow + .crow { border-top: 1px solid var(--divider-color, rgb(127 127 127 / 0.35)); }
@@ -2448,14 +2474,13 @@
           </button>
           <div class="body"><div class="inner"><div class="pad">${body}</div></div></div>
         </section>`;
-      // dark_text: false = „Automatisch“ (folgt HA), true = „Immer hell“
-      const tile = (light) => `
-        <button type="button" class="design ${light ? "light" : "auto"}" data-light="${light ? 1 : 0}" aria-pressed="false">
+      // appearance: auto = „Automatisch“ (folgt HA), light = „Immer hell“, dark = „Immer dunkel“
+      const tile = (mode, title) => `
+        <button type="button" class="design ${mode}" data-mode="${mode}" aria-pressed="false">
           <span class="mock" aria-hidden="true"><span class="mcard"><span class="mi"></span>
             <span class="mt"><span class="mn"></span><span class="mb"></span></span>
             <span class="mm on"></span><span class="mm"></span></span></span>
-          <span class="dt">${light ? L.alwaysLight : L.auto}</span>
-          <span class="ds">${light ? L.alwaysLightHint : ""}</span>
+          <span class="dt">${title}</span>
         </button>`;
       this.shadowRoot.innerHTML = `
         <style>${EDITOR_STYLES}</style>
@@ -2502,7 +2527,10 @@
             L.design,
             `
             <div class="ftitle">${L.appearance}</div>
-            <div class="designs">${tile(false)}${tile(true)}</div>
+            <div class="designs" role="group" aria-label="${L.appearance}">
+              ${tile("auto", L.auto)}${tile("light", L.alwaysLight)}${tile("dark", L.alwaysDark)}
+            </div>
+            <div class="ds design-hint"></div>
             <div class="ctitle">
               <div class="ftitle">${L.colors} <small class="colors-for"></small></div>
               <div class="seg small cset" role="group" aria-label="${L.colors}">
@@ -2538,6 +2566,7 @@
         exclChips: q(".excl .chips"),
         backAuto: q(".back-auto"),
         designs: q(".designs"),
+        designHint: q(".design-hint"),
         colorsFor: q(".colors-for"),
         cset: q(".cset"),
         colors: q(".colors"),
@@ -2609,7 +2638,9 @@
         const tile = ev.target.closest(".design");
         if (!tile) return;
         this._colorPick = null; // Farben wieder für das sichtbare Design zeigen
-        this._update({ dark_text: tile.dataset.light === "1" });
+        const mode = tile.dataset.mode;
+        // „Automatisch“ ist der Standard und steht nicht im YAML; dark_text (v1/v2) wird ersetzt
+        this._update({ appearance: mode === "auto" ? "" : mode, dark_text: false });
         this._sync(false);
       });
       // Welche Farben bearbeitet werden (nur bei „Automatisch“: dunkles oder helles Design)
@@ -2888,9 +2919,8 @@
     _refreshRows() {
       const h = this._hass;
       const L = this._L;
-      const cfg = this._m.cfg;
       // dieselben Farben wie die Karte gerade
-      const set = this._haLight() || cfg.dark_text ? 1 : 0;
+      const set = this._lightShown() ? 1 : 0;
       this.style.setProperty("--sm-on", this._shownColor("color_on", set));
       this.style.setProperty("--sm-cover", this._shownColor("color_cover", set));
       for (const row of this._rows) {
@@ -3321,31 +3351,37 @@
       return this._hass?.themes?.darkMode === false;
     }
 
+    // Zeigt die Karte gerade das helle Design? („Immer hell“, oder „Automatisch“ bei hellem HA)
+    _lightShown(appearance = this._m.cfg.appearance) {
+      return appearance === "light" || (appearance === "auto" && this._haLight());
+    }
+
     // Bearbeiteter Farbsatz: 0 = dunkles Design, 1 = helles Design (die *_dark-Schlüssel).
-    // „Immer hell“ nutzt nur den hellen Satz; bei „Automatisch“ der sichtbare oder der gewählte.
+    // „Immer hell“/„Immer dunkel“ nutzen nur ihren Satz; bei „Automatisch“ der sichtbare oder der gewählte.
     _colorSet() {
-      if (this._m.cfg.dark_text) return 1;
+      const appearance = this._m.cfg.appearance;
+      if (appearance !== "auto") return appearance === "light" ? 1 : 0;
       return this._colorPick ?? (this._haLight() ? 1 : 0);
     }
 
     // Erbt ein leeres helles Feld die normale Farbe? Wie die Karte: im automatisch hellen Design
     // ja (Gerät an, Rollladen), bei „Immer hell“ im dunklen Modus von HA nicht.
-    _inherits(base, set, darkText = this._m.cfg.dark_text) {
+    _inherits(base, set, appearance = this._m.cfg.appearance) {
       return (
         set === 1 &&
         (base === "color_on" || base === "color_cover") &&
-        (!darkText || this._haLight()) &&
+        (appearance !== "light" || this._haLight()) &&
         !!this._m.cfg.colors[base]
       );
     }
 
-    _fallbackColor(base, set, darkText) {
-      return this._inherits(base, set, darkText) ? this._m.cfg.colors[base] : COLOR_DEFAULTS[base][set];
+    _fallbackColor(base, set, appearance) {
+      return this._inherits(base, set, appearance) ? this._m.cfg.colors[base] : COLOR_DEFAULTS[base][set];
     }
 
     // Farbe, die die Karte mit diesem Farbsatz zeigt
-    _shownColor(base, set, darkText) {
-      return this._m.cfg.colors[set ? `${base}_dark` : base] || this._fallbackColor(base, set, darkText);
+    _shownColor(base, set, appearance) {
+      return this._m.cfg.colors[set ? `${base}_dark` : base] || this._fallbackColor(base, set, appearance);
     }
 
     _renderDesign() {
@@ -3353,24 +3389,29 @@
       const cfg = this._m.cfg;
       const haLight = this._haLight();
       for (const tile of this.$.designs.children) {
-        const light = tile.dataset.light === "1";
-        tile.setAttribute("aria-pressed", String(light === cfg.dark_text));
-        if (light) {
-          tile.style.setProperty("--on", cfg.colors.color_on_dark || COLOR_DEFAULTS.color_on[1]);
-        } else {
+        const mode = tile.dataset.mode;
+        tile.setAttribute("aria-pressed", String(mode === cfg.appearance));
+        if (mode === "auto") {
           // „Automatisch“ zeigt, wie die Karte gerade aussieht
           tile.classList.toggle("now-light", haLight);
-          tile.style.setProperty("--on", this._shownColor("color_on", haLight ? 1 : 0, false));
-          setText(tile.querySelector(".ds"), L.autoHint(haLight));
+          tile.style.setProperty("--on", this._shownColor("color_on", haLight ? 1 : 0, "auto"));
+        } else {
+          const set = mode === "light" ? 1 : 0;
+          tile.style.setProperty("--on", cfg.colors[set ? "color_on_dark" : "color_on"] || COLOR_DEFAULTS.color_on[set]);
         }
       }
+      setText(
+        this.$.designHint,
+        cfg.appearance === "light" ? L.alwaysLightHint : cfg.appearance === "dark" ? L.alwaysDarkHint : L.autoHint(haLight),
+      );
       const set = this._colorSet();
-      const visible = (haLight || cfg.dark_text ? 1 : 0) === set;
-      this.$.cset.hidden = cfg.dark_text;
+      const fixed = cfg.appearance !== "auto"; // „Immer …“ hat nur einen Farbsatz
+      const visible = (this._lightShown() ? 1 : 0) === set;
+      this.$.cset.hidden = fixed;
       for (const btn of this.$.cset.children) btn.setAttribute("aria-pressed", String(Number(btn.dataset.set) === set));
       setText(
         this.$.colorsFor,
-        cfg.dark_text ? L.colorsFor(L.light) : visible ? L.colorsNow : L.colorsLater(set === 1),
+        fixed ? L.colorsFor(set ? L.light : L.dark) : visible ? L.colorsNow : L.colorsLater(set === 1),
       );
       this._renderColors();
     }
@@ -3430,7 +3471,8 @@
         r.climate ? L.thermostat : "",
       ].filter(Boolean);
       setText(s.sensors, sensors.join(" · ") || L.nothing);
-      setText(s.design, `${m.cfg.dark_text ? L.alwaysLight : L.auto} · ${m.cfg.blur ? L.blurPx(m.cfg.blur) : L.blurOff}`);
+      const look = { auto: L.auto, light: L.alwaysLight, dark: L.alwaysDark }[m.cfg.appearance];
+      setText(s.design, `${look} · ${m.cfg.blur ? L.blurPx(m.cfg.blur) : L.blurOff}`);
     }
   }
 
